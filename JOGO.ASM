@@ -531,6 +531,13 @@ menu_inicio:
     call limpa_tela
     call desenha_moldura
 
+    ; O bit 15 do canto da moldura pede um ritmo maior para a animacao
+    ; do menu no Simple Simulator. O grafico usa apenas o glifo e a cor.
+    ; Ao trocar de tela, limpa_tela apaga esse bit junto com a moldura.
+    loadn r0, #0
+    loadn r1, #34347 ; 32768 (ritmo do menu) + 1536 (cor) + 43 ('+')
+    outchar r1, r0
+
     loadn r0, #134
     loadn r1, #titulo
     loadn r2, #2816

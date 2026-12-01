@@ -58,7 +58,8 @@ enum {
     COLUMNS = 40, ROWS = 30, GLYPH_SIZE = 8,
     VIDEO_WIDTH = COLUMNS * GLYPH_SIZE, VIDEO_HEIGHT = ROWS * GLYPH_SIZE,
     CHARMAP_SIZE = 128 * GLYPH_SIZE, KEY_QUEUE_SIZE = 32,
-    STEPS_PER_REFRESH = 10000, REFRESH_HZ = 60
+    STEPS_PER_REFRESH = 30000, MENU_STEPS_PER_REFRESH = 750000, REFRESH_HZ = 60,
+    MENU_SPEED_FLAG = 1u << 15
 };
 
 static struct {
@@ -543,7 +544,11 @@ static void run_video(Cpu *cpu, bool trace)
         poll_video();
         if (!video.window)
             break;
-        run_steps(cpu, STEPS_PER_REFRESH, trace);
+        /* O jogo usa o bit 15 da célula zero para acelerar a animação do
+         * menu. Esse bit está fora dos campos de glifo e de cor do OUTCHAR. */
+        const unsigned steps = video.cells[0] & MENU_SPEED_FLAG ?
+                               MENU_STEPS_PER_REFRESH : STEPS_PER_REFRESH;
+        run_steps(cpu, steps, trace);
         if (video.dirty) {
             InvalidateRect(video.window, NULL, FALSE);
             UpdateWindow(video.window);
