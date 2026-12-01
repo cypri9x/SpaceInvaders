@@ -1,830 +1,372 @@
-// mingw32\bin\gcc simple_simulator_Template.c -O3 -march=native -o simulador -Wall -lm
-// -lm is option to execute math.h library file.
 /*
-Perguntas:
-1) O que tenho que fazer?
-2) Onde começa?
-3) Onde Termina?
-4) Qual é o caminho?
-Do todos os comandos...
-5) Acabou??
-6) E o PC ????????
-*/
-
-#define TAMANHO_PALAVRA 16
-#define TAMANHO_MEMORIA 32768
-#define MAX_VAL 65535
-
-// Estados do Processador
-#define STATE_RESET 0
-#define STATE_FETCH 1
-#define STATE_DECODE 2
-#define STATE_EXECUTE 3
-#define STATE_EXECUTE2 4
-#define STATE_HALTED 5
-//----------------
-
-// Selecao do Mux1
-#define sPC 0
-#define sMAR 1
-#define sM4 2
-#define sSP 3
-
-// Selecao do Mux2
-#define sULA 0
-#define sDATA_OUT 1
-//#define sM4 2
-//#define sSP 3
-#define sTECLADO 4
-
-// Selecao do Mux3 --> E´ so´ colocar: 0, 1, 2 ... 7  para selecionar os Registradores
-
-// Selecao do Mux4 --> E´ so´ colocar: 0, 1, 2 ... 7  para selecionar os Registradores ou 8 para entrar o nr. 1
-
-// Selecao do Mux5
-//#define sPC 0
-#define sM3 1
-
-// Selecao do Mux6
-//#define sULA 0
-//#define sDATA_OUT 1
-
-// Opcodes das Instrucoes:
-// Data Manipulation:
-#define LOAD 48       // "110000"; -- LOAD Rx END  -- Rx <- M[END]  Format: < inst(6) | Rx(3) | xxxxxxx >  + 16bit END
-#define STORE 49      // "110001"; -- STORE END Rx -- M[END] <- Rx  Format: < inst(6) | Rx(3) | xxxxxxx >  + 16bit END
-#define LOADN 56   // "111000"; -- LOAD Rx Nr  (b0=0)   -- Rx <- Nr    ou   Load SP Nr (b0=1)  -- SP <- Nr    Format: < inst(6) | Rx(3) | xxxxxxb0 >  + 16bit Numero
-#define LOADI 60  // "111100"; -- LOAD Rx Ry   -- Rx <- M[Ry]	Format: < inst(6) | Rx(3) | Ry(3) | xxxx >
-#define STOREI 61 // "111101"; -- STORE Rx Ry  -- M[Rx] <- Ry	Format: < inst(6) | Rx(3) | Ry(3) | xxxx >
-#define MOV	51        // "110011"; -- MOV Rx Ry    -- Rx <- Ry	  	Format: < inst(6) | Rx(3) | Ry(3) | xxxx >
-
-
-// I/O Instructions:
-#define OUTCHAR	50  // "110010"; -- OUTCHAR Rx Ry -- Video[Ry] <- Char(Rx)								Format: < inst(6) | Rx(3) | Ry(3) | xxxx >
-#define INCHAR 53   // "110101"; -- INCHAR Rx     -- Rx[7..0] <- KeyPressed	Rx[15..8] <- 0´s  Format: < inst(6) | Rx(3) | xxxxxxx >
-
-
-// Aritmethic Instructions(All should begin wiht "10"):
-#define ARITH 2
-#define ADD 32      // "100000"; -- ADD Rx Ry Rz / ADDC Rx Ry Rz  	-- Rx <- Ry + Rz / Rx <- Ry + Rz + C  -- b0=Carry	  	Format: < inst(6) | Rx(3) | Ry(3) | Rz(3)| C >
-#define SUB 33      // "100001"; -- SUB Rx Ry Rz / SUBC Rx Ry Rz  	-- Rx <- Ry - Rz / Rx <- Ry - Rz + C  -- b0=Carry	  	Format: < inst(6) | Rx(3) | Ry(3) | Rz(3)| C >
-#define MULT 34     // "100010"; -- MUL Rx Ry Rz  / MUL Rx Ry Rz	-- Rx <- Ry * Rz / Rx <- Ry * Rz + C  -- b0=Carry		Format: < inst(6) | Rx(3) | Ry(3) | Rz(3)| C >
-#define DIV	35      // "100011"; -- DIV Rx Ry Rz 			-- Rx <- Ry / Rz / Rx <- Ry / Rz + C  -- b0=Carry		Format: < inst(6) | Rx(3) | Ry(3) | Rz(3)| C >
-#define INC	36      // "100100"; -- INC Rx / DEC Rx                 		-- Rx <- Rx + 1 / Rx <- Rx - 1  -- b6= INC/DEC : 0/1	Format: < inst(6) | Rx(3) | b6 | xxxxxx >
-#define LMOD 37     // "100101"; -- MOD Rx Ry Rz   			-- Rx <- Ry MOD Rz 	  	Format: < inst(6) | Rx(3) | Ry(3) | Rz(3)| x >
-
-
-// Logic Instructions (All should begin wiht "01"):
-#define LOGIC 1
-#define LAND 18     // "010010"; -- AND Rx Ry Rz  	-- Rz <- Rx AND Ry	Format: < inst(6) | Rx(3) | Ry(3) | Rz(3)| x >
-#define LOR 19      // "010011"; -- OR Rx Ry Rz   	-- Rz <- Rx OR Ry		Format: < inst(6) | Rx(3) | Ry(3) | Rz(3)| x >
-#define LXOR 20     // "010100"; -- XOR Rx Ry Rz  	-- Rz <- Rx XOR Ry	Format: < inst(6) | Rx(3) | Ry(3) | Rz(3)| x >
-#define LNOT 21     // "010101"; -- NOT Rx Ry       	-- Rx <- NOT(Ry)		Format: < inst(6) | Rx(3) | Ry(3) | xxxx >
-#define SHIFT 16    // "010000"; -- SHIFTL0 Rx,n / SHIFTL1 Rx,n / SHIFTR0 Rx,n / SHIFTR1 Rx,n / ROTL Rx,n / ROTR Rx,n
-//           -- Format: < inst(6) | Rx(3) |  b6 b5 b4 | nnnn >
-#define CMP 22      // "010110"; -- CMP Rx Ry  		-- Compare Rx and Ry and set FR :  FL = <...|over|carry|zero|equal|lesser|greater>	  Format: < inst(6) | Rx(3) | Ry(3) | xxxx >
-
-// FLOW CONTROL Instructions:
-#define JMP 2       // "000010"; -- JMP END    -- PC <- 16bit END 							  : b9-b6 = COND		Format: < inst(6) | COND(4) | xxxxxx >   + 16bit END
-#define CALL 3      // "000011"; -- CALL END   -- M[SP] <- PC | SP-- | PC <- 16bit END   : b9-b6 = COND	  	Format: < inst(6) | COND(4) | xxxxxx >   + 16bit END
-#define RTS	4       // "000100"; -- RTS        -- SP++ | PC <- M[SP] | b6=Rx/FR: 1/0	  							Format: < inst(6) | xxxxxxxxxx >
-#define PUSH 5      // "000101"; -- PUSH Rx / PUSH FR  -- M[SP] <- Rx / M[SP] <- FR | SP-- 	  			  : b6=Rx/FR: 0/1		Format: < inst(6) | Rx(3) | b6 | xxxxxx >
-#define POP	6       // "000110"; -- POP Rx  / POP FR   -- SP++ | Rx <- M[SP]  / FR <- M[SP]	  			  : b6=Rx/FR: 0/1		Format: < inst(6) | Rx(3) | b6 | xxxxxx >
-
-
-// Control Instructions:
-#define NOP	0       // "000000"; -- NOP            -- Do Nothing	 						Format: < inst(6) | xxxxxxxxxx >
-#define HALT 15     // "001111"; -- HALT           -- Stop Here								Format: < inst(6) | xxxxxxxxxx >
-#define SETC 8      // "001000"; -- CLEARC / SETC  -- Set/Clear Carry: b9 = 1-set; 0-clear	Format: < inst(6) | b9 | xxxxxxxxx >
-#define BREAKP 14   // "001110"; -- BREAKP         -- Break Point: Pausa execussao			Format: < inst(6) | xxxxxxxxxx >
-
-// Flag register
-#define NEGATIVE 9
-#define STACK_UNDERFLOW 8
-#define STACK_OVERFLOW 7
-#define DIV_BY_ZERO 6
-#define ARITHMETIC_OVERFLOW 5
-#define CARRY 4
-#define ZERO 3
-#define EQUAL 2
-#define LESSER 1
-#define GREATER 0
-
-//#include <curses.h>     //  Novo Terminal cheio de funcoes!!!
-#include <stdlib.h>     // Rand
-#include <stdio.h>      // Printf
-#include <fcntl.h>      // Fileopen - Fileclose - fprintf - fscanf
-#include <math.h>
-
-// kbhit() TODO: deletar
+ * Simple Simulator do processador ICMC, baseado no template didatico
+ * de Eduardo Valle Simoes distribuido na disciplina de Organizacao de
+ * Computadores e na adaptacao para Windows de Miguel Filippo.
+ * Projeto original: https://github.com/simoesusp/Processador-ICMC
+ *
+ * Esta versao executa palavras de 16 bits do montador ICMC em um terminal.
+ * O ciclo separa busca, decodificacao e execucao. A memoria de programa
+ * tambem guarda os dados e a pilha. --trace mostra o estado a cada instrucao.
+ */
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#ifdef _WIN32
 #include <conio.h>
-#include <unistd.h>
-#include <fcntl.h>
+#endif
 
-unsigned int MEMORY[TAMANHO_MEMORIA]; // Vetor que representa a Memoria de programa e de dados do Processador
-int reg[8]; // 8 registradores
+enum { NUM_WORDS = 32768, MAX_STEPS = 1000000 };
+enum Opcode {
+    NOP = 0, JMP = 2, CALL = 3, RTS = 4, PUSH = 5, POP = 6, SETC = 8,
+    BREAKP = 14, HALT = 15, SHIFT = 16, LAND = 18, LOR = 19, LXOR = 20,
+    LNOT = 21, CMP = 22, ADD = 32, SUB = 33, MULT = 34, DIV = 35,
+    INC = 36, LMOD = 37, LOAD = 48, STORE = 49, OUTCHAR = 50, MOV = 51,
+    INCHAR = 53, LOADN = 56, LOADI = 60, STOREI = 61
+};
+enum Flag {
+    GREATER = 0, LESSER = 1, EQUAL = 2, ZERO = 3, CARRY = 4,
+    OVERFLOW = 5, DIV_BY_ZERO = 6, STACK_OVERFLOW = 7,
+    STACK_UNDERFLOW = 8, NEGATIVE = 9
+};
 
-typedef struct _resultadoUla{
-	unsigned int result;
-	unsigned int auxFR;
-} ResultadoUla;
+typedef struct {
+    uint16_t memory[NUM_WORDS];
+    uint16_t reg[8];
+    uint16_t pc, ir, sp, fr, mar;
+    bool halted;
+    const unsigned char *keys;
+} Cpu;
 
+typedef struct {
+    unsigned opcode, rx, ry, rz, cond, low;
+} Instruction;
 
-//  Processa dados do Arquivo CPU.MIF
-void le_arquivo(void);
-
-//processa uma linha completa e retorna o número codificado
-int processa_linha(char* linha); 
-
-// Funcao que separa somente o pedaco de interesse do IR;
-int pega_pedaco(int ir, int a, int b); 
-
-// ULA
-ResultadoUla ULA(unsigned int x, unsigned int y, unsigned int OP, int carry);
-
-int FR[16] = {0};  // Flag Register: <...|Negativo|StackUnderflow|StackOverflow|DivByZero|ArithmeticOverflow|carry|zero|equal|lesser|greater>
-
-int main()
+static void fail(const char *message)
 {
-	int i=0;
-	int key=0;    // Le Teclado
-	int PC=0, IR=0, SP=0, MAR=0, rx=0, ry=0, rz=0, COND=0, RW=0, DATA_OUT=0;
-	int LoadPC=0, IncPC=0, LoadIR=0, LoadSP=0, IncSP=0, DecSP=0, LoadMAR=0, LoadFR=0;
-	int M1=0, M2=0, M3=0, M4=0, M5=0, M6=0;
-	int selM1=0, selM2=0, selM3=0, selM4=0, selM5=0, selM6=0;
-	int LoadReg[8] = {0};
-	int carry=0;// Flag do IR que indica se a ULA vai fazer operação com carry ou não 
-	int opcode=0;
-	int temp=0;
-	unsigned char state=0; // reset
-	int OP=0;  // ULA
-	int TECLADO;
-	ResultadoUla resultadoUla;
-
-	le_arquivo();
-
-inicio:
-	printf("PROCESSADOR ICMC  - Menu:\n");
-	printf("                          'r' goto inicio...\n");
-	printf("                          'q' goto fim...\n\n");
-	printf("Rodando...\n");
-
-	state = STATE_RESET;
-
-	// Loop principal do processador: Nunca para!!
-loop:
-
-	//key = getchar();   
-
-	// Executa Load dos Registradores
-	if(LoadIR) IR = DATA_OUT;
-
-	if(LoadPC) PC = DATA_OUT;
-
-	if(IncPC) PC++;
-
-	if(LoadMAR) MAR = DATA_OUT;
-
-	if(LoadSP) SP = M4;
-
-	if(IncSP) SP++;
-
-	if(DecSP) SP--;
-
-	if(LoadFR)
-		for(i=16; i--; )              // Converte o int M6 para o vetor FR
-			FR[i] = pega_pedaco(M6,i,i); //  Tem que trasformar em Vetor
-
-	// Carrega dados do Mux 2 para os registradores
-	rx = pega_pedaco(IR,9,7);
-	ry = pega_pedaco(IR,6,4);
-	rz = pega_pedaco(IR,3,1);
-	
-	// Coloca valor do Mux2 para o registrador com Load
-	if(LoadReg[rx]) reg[rx] = M2;
-
-	// Operacao de Escrita da Memoria
-	if (RW == 1) MEMORY[M1] = M5;
-
-	// ---------------------------------------
-
-	// Reinicializa os Loads dos registradores
-	for(i=0;i<8;i++)
-		LoadReg[i] = 0;
-
-	RW = 0;
-
-	LoadIR  = 0;
-	LoadMAR = 0;
-	LoadPC  = 0;
-	IncPC   = 0;
-	LoadSP  = 0;
-	IncSP   = 0;
-	DecSP   = 0;
-	LoadFR  = 0;
-
-
-	// Maquina de Controle
-	switch(state)
-	{
-		case STATE_RESET:
-			// Reinicializa os registradores
-			for(i=0;i<8;i++) {
-				reg[i] = 0;
-				LoadReg[i] = 0;
-			}
-			for(i=0;i<16;i++)
-				FR[i] = 0;
-
-			PC = 0;  // inicializa na linha Zero da memoria -> Programa tem que comecar na linha Zero !!
-			IR = 0;
-			MAR = 0;
-			SP = TAMANHO_MEMORIA -1;
-
-			RW = 0;
-			DATA_OUT = 0;  // Barramento de saida de Dados da Memoria
-
-			LoadIR  = 0;
-			LoadMAR = 0;
-			LoadPC  = 0;
-			IncPC   = 0;
-			LoadSP  = 0;
-			IncSP   = 0;
-			DecSP   = 0;
-			LoadFR  = 0;
-			selM1   = sPC;
-			selM2   = sDATA_OUT;
-			selM3   = 0;  // Pode por direto o nr. do Regisrador
-			selM4   = 0;  // Pode por direto o nr. do Regisrador
-			selM5   = sM3;
-			selM6   = sULA;
-
-			// -----------------------------
-			state=STATE_FETCH;
-			break;
-
-		case STATE_FETCH:
-			// ----- Ciclo de Busca: --------
-			//IR = MEMORY[PC];
-
-			selM1 = sPC;
-			RW = 0;
-			LoadIR = 1;
-			IncPC = 1;
-
-			// ----------- -- ---------------
-			state=STATE_DECODE;
-			break;
-
-		case STATE_DECODE:
-
-			// Case das instrucoes
-			opcode = pega_pedaco(IR,15,10);
-
-			switch(opcode){
-				case INCHAR:
-					// TODO: entrada teclado
-					//TECLADO = getchar();
-					//timeout(99999);
-					//if(TECLADO == ERR)
-					//	TECLADO = 255;
-					if(_kbhit())
-						TECLADO = getchar();
-					else
-						TECLADO = 255;
-
-					TECLADO = pega_pedaco(TECLADO,7,0);
-					selM2 = sTECLADO;
-					LoadReg[rx] = 1;
-
-					// -----------------------------
-					state=STATE_FETCH;
-					break;
-
-				case OUTCHAR:
-					printf("%c", reg[rx]);
-					// -----------------------------
-					state=STATE_FETCH;
-					break;
-
-				case LOADN:
-					// reg[rx] = mem[PC];
-					// PC++;
-					selM1 = sPC;
-					RW = 0;
-					selM2 = sDATA_OUT;
-					LoadReg[rx] = 1;
-					IncPC = 1;
-					// -----------------------------
-					state=STATE_FETCH;
-					break;
-
-				case LOAD:
-					// MAR = MEMORY[PC];
-					// PC++;
-
-					// -----------------------------
-					state=STATE_EXECUTE;
-					break;
-
-				case STORE:
-					//MAR = MEMORY[PC];
-					//PC++;
-					
-					// -----------------------------
-					state=STATE_EXECUTE;
-					break;
-
-				case LOADI:
-					// reg[rx] = MEMORY[reg[ry]];
-					
-					// -----------------------------
-					state=STATE_FETCH;
-					break;
-
-				case STOREI:
-					//mem[reg[rx]] = reg[ry];
-					
-					// -----------------------------
-					state=STATE_FETCH;
-					break;
-
-				case MOV:
-					
-					// -----------------------------
-					state=STATE_FETCH;
-					break;
-
-				case ADD:
-				case SUB:
-				case MULT:
-				case DIV:
-				case LMOD:
-				case LAND:
-				case LOR:
-				case LXOR:
-				case LNOT:
-					// reg[rx] = reg[ry] + reg[rz]; // Soma ou outra operacao
-					
-					// -----------------------------
-					state=STATE_FETCH;
-					break;
-
-				case INC:
-					//reg[rx]++;                                  // Inc Rx ou DEC
-					
-					// -----------------------------
-					state=STATE_FETCH;
-					break;
-
-				case CMP:   // seta 3 flags: maior, menor ou igual
-					//if(rx == ry)
-					
-					// -----------------------------
-					state=STATE_FETCH;
-					break;
-
-				case SHIFT:
-
-					switch(pega_pedaco(IR,6,4))
-					{   case 0: reg[rx] = reg[rx] << pega_pedaco(IR,3,0);           break;
-						case 1: reg[rx] = ~((~(reg[rx]) << pega_pedaco(IR,3,0)));   break;
-						case 2: reg[rx] = reg[rx] >> pega_pedaco(IR,3,0);           break;
-						case 3: reg[rx] = ~((~(reg[rx]) >> pega_pedaco(IR,3,0)));   break;
-						default:
-								if(pega_pedaco(IR,6,5)==2) // ROTATE LEFT
-									reg[rx] = _rotl(reg[rx],pega_pedaco(IR,3,0));
-								else
-									reg[rx] = _rotr(reg[rx],pega_pedaco(IR,3,0)); 
-								break;
-					}
-					FR[3] = 0; // -- FR = <...|zero|equal|lesser|greater>
-					if(reg[rx] == 0)
-						FR[3] = 1;  // Se resultado = 0, seta o Flag de Zero
-
-					// -----------------------------
-					state=STATE_FETCH;
-					break;
-
-				case JMP:
-					COND = pega_pedaco(IR,9,6);
-
-					if((COND == 0)                       	                      // NO COND
-							|| (FR[0]==1 && (COND==7))                            // GREATER
-							|| ((FR[2]==1 || FR[0]==1) && (COND==9))              // GREATER EQUAL
-							|| (FR[1]==1 && (COND==8))                            // LESSER
-							|| ((FR[2]==1 || FR[1]==1) && (COND==10))             // LESSER EQUAL
-							|| (FR[2]==1 && (COND==1))                            // EQUAL
-							|| (FR[2]==0 && (COND==2))                            // NOT EQUAL
-							|| (FR[3]==1 && (COND==3))                            // ZERO
-							|| (FR[3]==0 && (COND==4))                            // NOT ZERO
-							|| (FR[4]==1 && (COND==5))                            // CARRY
-							|| (FR[4]==0 && (COND==6))                            // NOT CARRY
-							|| (FR[5]==1 && (COND==11))                           // OVERFLOW
-							|| (FR[5]==0 && (COND==12))                           // NOT OVERFLOW
-							|| (FR[6]==1 && (COND==14))                           // NEGATIVO
-							|| (FR[9]==1 && (COND==13)))                          // DIVBYZERO
-					{ // PC = MEMORY[PC];
-						selM1 = sPC;
-						RW = 0;
-						LoadPC = 1;
-					}
-					else
-						//PC++;
-						IncPC = 1;
-					// -----------------------------
-					state=STATE_FETCH;
-					break;
-
-				case CALL:
-					
-					state=STATE_FETCH;
-					// -----------------------------
-					break;
-
-				case PUSH:
-					
-					// -----------------------------
-					state=STATE_FETCH;
-					break;
-
-				case POP:
-					//SP++;
-					
-					// -----------------------------
-					state=STATE_EXECUTE;
-					break;
-
-				case RTS:
-					// SP++;
-					
-					// -----------------------------
-					state=STATE_EXECUTE;
-					break;
-
-				case SETC:
-					FR[4] = pega_pedaco(IR,9,9);
-					// -----------------------------
-					state=STATE_FETCH;
-					break;
-
-				case HALT:        
-					// -----------------------------
-					state=STATE_HALTED;
-					break;
-
-				case NOP:         
-					// -----------------------------
-					state=STATE_FETCH;
-					break;
-
-				case BREAKP: 
-					key = getchar(); 
-					// -----------------------------
-					state=STATE_FETCH;
-					break;
-
-				default:
-
-					state=STATE_FETCH;
-					break;
-			}
-			// -----------------------------
-			//state=STATE_EXECUTE;
-			break;
-
-		case STATE_EXECUTE:
-			// -----------------------------
-			switch(opcode){
-				case LOAD:
-					//reg[rx] = MEMORY[MAR];
-
-					// -----------------------------
-					state=STATE_FETCH;
-					break;
-
-				case STORE:
-					//MEMORY[MAR] = reg[rx];
-
-					// -----------------------------
-					state=STATE_FETCH;
-					break; 
-
-				case CALL:
-
-					// -----------------------------
-					state=STATE_FETCH;
-					break; 
-
-				case POP:
-					
-					// -----------------------------
-					state=STATE_FETCH;
-					break; 
-
-				case RTS:
-					//PC = MEMORY[SP];
-					
-					// -----------------------------
-					state=STATE_EXECUTE2;
-					break;
-
-				case PUSH:
-					
-					// -----------------------------
-					state=STATE_FETCH;
-					break;
-
-
-			}
-
-			//state=STATE_EXECUTE2;
-			break;
-
-		case STATE_EXECUTE2:
-
-			//case RTS:
-			//PC++;
-			
-			// -----------------------------
-			state=STATE_FETCH;
-			break;
-
-		case STATE_HALTED:
-			printf("\n");
-			key = getchar();
-			if (key == 'r') goto inicio;
-			if (key == 'q') goto fim;
-			break;
-
-		default:
-			break;
-	}
-
-	// Selecao do Mux4   --> Tem que vir antes do M1 e do M2 que usam M4
-	if(selM4 == 8) M4 = 1;  // Seleciona 1 para fazer INC e DEC
-	else M4 = reg[selM4]; 
-
-	// Selecao do Mux1
-	if      (selM1 == sPC)  M1 = PC;
-	else if (selM1 == sMAR) M1 = MAR;
-	else if (selM1 == sM4)  M1 = M4;
-	else if (selM1 == sSP)  M1 = SP;
-
-	if(M1 > (TAMANHO_MEMORIA)) {
-		M1 = 0;
-		printf("  \n\nUltrapassou limite da memoria, coloque um jmp no fim do código\n");
-		exit(1);
-	}
-
-	// Operacao de Leitura da Memoria
-	if (RW == 0) DATA_OUT = MEMORY[M1];  // Tem que vir antes do M2 que usa DATA_OUT
-
-	// Selecao do Mux3  --> Tem que vir antes da ULA e do M5
-	// Converte o vetor FR para int
-	// TODO talvez fazer isso depois da operação da ula?
-	temp = 0;
-	for(i=16; i--; )        
-		temp = temp + (int) (FR[i] * (pow(2.0,i))); 
-
-	if(selM3 == 8) M3 = temp;  // Seleciona com 8 o FR
-	else M3 = reg[selM3]; 
-
-	// Operacao da ULA
-	resultadoUla = ULA(M3, M4, OP, carry);
-
-	// Selecao do Mux2
-	if      (selM2 == sULA) M2 = resultadoUla.result;
-	else if (selM2 == sDATA_OUT) M2 = DATA_OUT;
-	else if (selM2 == sM4)  M2 = M4;
-	//else if (selM2 == sTECLADO) M2 = TECLADO;// TODO: selM2 com teclado
-	else if (selM2 == sSP)  M2 = SP; 
-
-	// Selecao do Mux5
-	if (selM5 == sPC) M5 = PC;
-	else if (selM5 == sM3) M5 = M3;
-
-	// Selecao do Mux6
-	if (selM6 == sULA) M6 = resultadoUla.auxFR;// TODO: Talvez o auxFR deva ser o valor do FR //**Sempre recebe flags da ULA
-	else if (selM6 == sDATA_OUT) M6 = DATA_OUT; //** A menos que seja POP FR, quando recebe da Memoria
-
-	goto loop;
-
-fim:
-	return 0;
+    fprintf(stderr, "%s\n", message);
+    exit(EXIT_FAILURE);
 }
 
-//  Processa dados do Arquivo CPU.MIF
-void le_arquivo(void){
-	FILE *stream;   // Declara ponteiro para o arquivo
-	int i, j;
-	int processando = 0; // Flag para varreo o arquivo CPURAM.mif e tirar o cabecalho
-
-	if ( (stream = fopen("cpuram.mif","r")) == NULL)  // Abre o arquivo para leitura
-	{
-		printf("Error: File not OPEN!");
-		exit(1);
-	}
-
-	char linha[110];
-	j = 0;
-
-	while (fscanf(stream,"%s", linha)!=EOF)   // Le linha por linha ate' o final do arquivo: eof = end of file !!
-	{
-		char letra[2] = "00";
-
-		if (!processando) {
-			i = 0;
-			do  {   // Busca por sequencias de caracteres para catar inicio do codigo
-				letra[0] = letra[1];
-				letra[1] = linha[i];
-				if ((letra[0]=='0') && (letra[1]==':') )  // Cata primeira linha de codigo omecando com "0: "
-				{
-					// Le programa e guarda no vetor MEMORY[32768]
-					processando = 1;
-					j = 0;
-				}
-				i++;
-			} while (linha[i] != '\0');
-
-		}
-
-		if (processando && (j < TAMANHO_MEMORIA)) {
-			MEMORY[j] = processa_linha(linha);
-			if (MEMORY[j] == -1) {
-				printf("Linha invalida (%d): '%s'", j, linha);
-			}
-			else {
-				//printf("Valor: %d. Linha: %s\n", MEMORY[j], linha);
-			}
-			j++;
-		}
-
-
-
-	} // Fim do   while (!feof(stream))
-	fclose(stream);  // Nunca esqueca um arquivo aberto!!
+static void flag_set(Cpu *cpu, enum Flag bit, bool enabled)
+{
+    const unsigned mask = 1u << bit;
+    if (enabled)
+        cpu->fr |= mask;
+    else
+        cpu->fr &= ~mask;
 }
 
-//processa uma linha completa e retorna o número codificado
-//retorna -1 em caso de erro
-//NOTA: Assume radix=BIN no arquivo CPURAM.MIF
-int processa_linha(char* linha) {
-	int i=0;
-	int j=0;
-	int valor=0;
-	//procura o inicio do numero
-	while (linha[i] != ':') {
-		if (linha[i] == 0) {
-			return -1;
-		}
-		i++;
-	}
-
-	valor = 0;
-	for (j=0;j<16;j++) { //le a palavra toda
-		valor <<= 1; //shifta pra esquerda entrando 0
-		valor += linha[i+j+1] - '0'; //converte char pra numero 0 ou 1 o bit 15-k da palavra
-	}
-
-	return valor;
+static bool flag_get(const Cpu *cpu, enum Flag bit)
+{
+    return (cpu->fr & (1u << bit)) != 0;
 }
 
-// Funcao que separa somente o pedaco de interesse do IR;
-int pega_pedaco(int ir, int a, int b) {
-	int pedaco=0;
-
-	// Separa somente o pedaco de interesse;
-
-	/* Essa operação retira o numero do registrador entre o a-b bit
-	   da instrução, realizando um right-shift de b posições
-	   e aplicando uma máscara de n-bits, onde n = nr. 1's entre a e b
-	   Obs.:    & - AND
-	   >> - right-shift
-
-	   ex.: Rx = 0x0007 & IR >> 7;
-	   */
-	pedaco = ((pow(2,(a-b+1)))-1);
-	pedaco = pedaco & ir >> b;
-
-	return pedaco;
+/* MAR recebe o endereco antes de uma leitura ou escrita no barramento. */
+static uint16_t memory_read(Cpu *cpu, uint16_t address)
+{
+    if (address >= NUM_WORDS)
+        fail("Endereco de leitura fora da memoria.");
+    cpu->mar = address;
+    return cpu->memory[address];
 }
 
-// ULA
-ResultadoUla ULA(unsigned int x, unsigned int y, unsigned int OP, int carry) {
-	unsigned int auxFRbits[16]={0};// TODO ficar 0 quando der reset? Nao entendi o auxFR
-	unsigned int result = 0;
+static void memory_write(Cpu *cpu, uint16_t address, uint16_t value)
+{
+    if (address >= NUM_WORDS)
+        fail("Endereco de escrita fora da memoria.");
+    cpu->mar = address;
+    cpu->memory[address] = value;
+}
 
-	//printf("OP:%d - arith:%d add:%d\n", OP, pega_pedaco(OP, 5, 4), pega_pedaco(OP, 3, 0));
-	switch(pega_pedaco(OP, 5, 4)) {
-		case ARITH:
-			switch(OP) {
-				case ADD:
-					if(carry==1)
-						result = x+y+FR[CARRY];
-					else
-						result = x+y;
-					//MAX_VAL = 1111 1111 1111 1111
-					if(result > MAX_VAL){// Carry
-						auxFRbits[CARRY] = 1;
-						result -= MAX_VAL;
-					}else 
-						auxFRbits[CARRY] = 0;
+static uint16_t fetch_word(Cpu *cpu)
+{
+    const uint16_t word = memory_read(cpu, cpu->pc);
+    cpu->pc++;
+    return word;
+}
 
-					break;	
-				case SUB:
-					result = x-y;
+static Instruction decode(uint16_t ir)
+{
+    Instruction ins = {ir >> 10, (ir >> 7) & 7, (ir >> 4) & 7,
+                       (ir >> 1) & 7, (ir >> 6) & 15, ir & 127};
+    return ins;
+}
 
-					if(result < 0)// Negative
-						auxFRbits[NEGATIVE] = 1;
-					else 
-						auxFRbits[NEGATIVE] = 0;
-					break;	
-				case MULT:
-					result = x*y;
+/* Na pilha descendente, SP indica a proxima casa livre. */
+static void push(Cpu *cpu, uint16_t value)
+{
+    if (cpu->sp == 0 || cpu->sp >= NUM_WORDS) {
+        flag_set(cpu, STACK_OVERFLOW, true);
+        fail("Estouro da pilha.");
+    }
+    memory_write(cpu, cpu->sp, value);
+    cpu->sp--;
+}
 
-					if(result > MAX_VAL)// Arithmetic overflow
-						auxFRbits[ARITHMETIC_OVERFLOW] = 1;
-					else 
-						auxFRbits[ARITHMETIC_OVERFLOW] = 0;
-					break;	
-				case DIV:
-					if(y==0) {
-						result = 0;
-						auxFRbits[DIV_BY_ZERO] = 1;
-					}else {
-						result = x/y;
-						auxFRbits[DIV_BY_ZERO] = 0;
-					}
-					break;	
-				case LMOD:
-					if(y==0) {
-						result = 0;
-						auxFRbits[DIV_BY_ZERO] = 1;
-					}else {
-						result = x%y;
-						auxFRbits[DIV_BY_ZERO] = 0;
-					}
-					break;	
-				default:
-					result = x;
-			}
-			if(result==0)
-				auxFRbits[ZERO] = 1;
-			else
-				auxFRbits[ZERO] = 0;
+static uint16_t pop(Cpu *cpu)
+{
+    if (cpu->sp >= NUM_WORDS - 1) {
+        flag_set(cpu, STACK_UNDERFLOW, true);
+        fail("Tentativa de ler uma pilha vazia.");
+    }
+    cpu->sp++;
+    return memory_read(cpu, cpu->sp);
+}
 
-			break;
-		case LOGIC:
-			if(OP==CMP)
-			{
-				result = x;
-				if(x>y){
-					auxFRbits[GREATER] = 1;
-					auxFRbits[LESSER] = 0;
-					auxFRbits[EQUAL] = 0;
-				}else if(x<y){
-					auxFRbits[GREATER] = 0;
-					auxFRbits[LESSER] = 1;
-					auxFRbits[EQUAL] = 0;
-				}else if(x==y){
-					auxFRbits[GREATER] = 0;
-					auxFRbits[LESSER] = 0;
-					auxFRbits[EQUAL] = 1;
-				}
-			}else{
-				switch(OP) {
-					case LAND:
-						result = x & y;
-						break;
-					case LXOR:
-						result = x ^ y;
-						break;
-					case LOR:
-						result = x | y;
-						break;
-					case LNOT:
-						// ~x -> 000000101 para 111111010
-						// & MAX_VAL -> para garantir que vai ficar menor igual que 65535
-						result = ~x & MAX_VAL;
-						break;
-					default:
-						result = x;
-				}
-				if(result==0)
-					auxFRbits[ZERO] = 1;
-				else
-					auxFRbits[ZERO] = 0;
-			}
-			break;
-	}
+static bool branch_taken(const Cpu *cpu, unsigned condition)
+{
+    switch (condition) {
+    case 0:  return true;
+    case 1:  return flag_get(cpu, EQUAL);
+    case 2:  return !flag_get(cpu, EQUAL);
+    case 3:  return flag_get(cpu, ZERO);
+    case 4:  return !flag_get(cpu, ZERO);
+    case 5:  return flag_get(cpu, CARRY);
+    case 6:  return !flag_get(cpu, CARRY);
+    case 7:  return flag_get(cpu, GREATER);
+    case 8:  return flag_get(cpu, LESSER);
+    case 9:  return flag_get(cpu, EQUAL) || flag_get(cpu, GREATER);
+    case 10: return flag_get(cpu, EQUAL) || flag_get(cpu, LESSER);
+    case 11: return flag_get(cpu, OVERFLOW);
+    case 12: return !flag_get(cpu, OVERFLOW);
+    case 13: return flag_get(cpu, DIV_BY_ZERO);
+    case 14: return flag_get(cpu, NEGATIVE);
+    default: return false;
+    }
+}
 
-	unsigned int auxFR = 0;
-	for(int i=16; i--; )        
-		auxFR = auxFR + (int) (auxFRbits[i] * (pow(2.0,i))); 
+static uint16_t shift(uint16_t value, unsigned mode, unsigned count)
+{
+    const uint32_t x = value;
+    const uint32_t ones = UINT16_MAX;
+    if (count == 0)
+        return value;
+    switch (mode) {
+    case 0: return (uint16_t)(x << count);
+    case 1: return (uint16_t)(~((ones ^ x) << count));
+    case 2: return (uint16_t)(x >> count);
+    case 3: return (uint16_t)(~((ones ^ x) >> count));
+    case 4: case 5: return (uint16_t)((x << count) | (x >> (16 - count)));
+    default: return (uint16_t)((x >> count) | (x << (16 - count)));
+    }
+}
 
-	ResultadoUla resultadoUla;
-	resultadoUla.result = result;
-	resultadoUla.auxFR = auxFR;
-	return resultadoUla;
+/* A ULA calcula com espaco extra para detectar estouro. O registrador
+ * recebe os 16 bits baixos, e FR guarda as condicoes do resultado. */
+static void alu(Cpu *cpu, Instruction ins)
+{
+    const uint32_t x = cpu->reg[ins.ry], y = cpu->reg[ins.rz];
+    const unsigned carry = (ins.low & 1) && flag_get(cpu, CARRY);
+    uint32_t value;
+    switch (ins.opcode) {
+    case ADD:
+        value = x + y + carry;
+        flag_set(cpu, CARRY, value > UINT16_MAX);
+        break;
+    case SUB: {
+        const int32_t difference = (int32_t)x - (int32_t)y + (int32_t)carry;
+        value = (uint32_t)difference;
+        flag_set(cpu, NEGATIVE, difference < 0);
+        break;
+    }
+    case MULT:
+        value = x * y + carry;
+        flag_set(cpu, OVERFLOW, value > UINT16_MAX);
+        break;
+    case DIV:
+    case LMOD:
+        flag_set(cpu, DIV_BY_ZERO, y == 0);
+        value = y == 0 ? 0 : (ins.opcode == DIV ? x / y + carry : x % y);
+        break;
+    case LAND: value = x & y; break;
+    case LOR:  value = x | y; break;
+    case LXOR: value = x ^ y; break;
+    case LNOT: value = ~x; break;
+    case INC:
+        value = (ins.low & 64) ? (uint32_t)cpu->reg[ins.rx] - 1u
+                               : (uint32_t)cpu->reg[ins.rx] + 1u;
+        break;
+    case SHIFT: value = shift(cpu->reg[ins.rx], ins.ry, ins.low & 15); break;
+    default: fail("Operacao invalida na ULA."); return;
+    }
+    cpu->reg[ins.rx] = (uint16_t)value;
+    flag_set(cpu, ZERO, cpu->reg[ins.rx] == 0);
+}
+
+static unsigned read_key(Cpu *cpu)
+{
+    if (*cpu->keys)
+        return *cpu->keys++;
+#ifdef _WIN32
+    if (_kbhit()) {
+        const int key = _getch();
+        if (key == 0 || key == 224) {
+            (void)_getch();
+            return 255;
+        }
+        return (unsigned)key & 255;
+    }
+#endif
+    return 255;
+}
+
+static void execute(Cpu *cpu, Instruction ins)
+{
+    uint16_t *rx = &cpu->reg[ins.rx];
+    uint16_t *ry = &cpu->reg[ins.ry];
+    uint16_t address;
+    switch (ins.opcode) {
+    case LOADN:
+        if (ins.low & 1)
+            cpu->sp = fetch_word(cpu);
+        else
+            *rx = fetch_word(cpu);
+        break;
+    case LOAD:
+        address = fetch_word(cpu);
+        *rx = memory_read(cpu, address);
+        break;
+    case STORE:
+        address = fetch_word(cpu);
+        memory_write(cpu, address, *rx);
+        break;
+    case LOADI: *rx = memory_read(cpu, *ry); break;
+    case STOREI: memory_write(cpu, *rx, *ry); break;
+    case MOV:
+        if ((ins.low & 3) == 0)
+            *rx = *ry;
+        else if ((ins.low & 3) == 1)
+            *rx = cpu->sp;
+        else
+            cpu->sp = *rx;
+        break;
+    case ADD: case SUB: case MULT: case DIV: case LMOD: case INC:
+    case LAND: case LOR: case LXOR: case LNOT: case SHIFT:
+        alu(cpu, ins);
+        break;
+    case CMP:
+        flag_set(cpu, EQUAL, *rx == *ry);
+        flag_set(cpu, LESSER, *rx < *ry);
+        flag_set(cpu, GREATER, *rx > *ry);
+        break;
+    case JMP:
+    case CALL:
+        address = fetch_word(cpu);
+        if (branch_taken(cpu, ins.cond)) {
+            /* Neste modelo o PC ja aponta para a instrucao de retorno. */
+            if (ins.opcode == CALL)
+                push(cpu, cpu->pc);
+            cpu->pc = address;
+        }
+        break;
+    case RTS: cpu->pc = pop(cpu); break;
+    case PUSH: push(cpu, (ins.low & 64) ? cpu->fr : *rx); break;
+    case POP:
+        if (ins.low & 64)
+            cpu->fr = pop(cpu);
+        else
+            *rx = pop(cpu);
+        break;
+    case SETC: flag_set(cpu, CARRY, (ins.cond & 8) != 0); break;
+    case INCHAR: *rx = (uint16_t)read_key(cpu); break;
+    case OUTCHAR:
+        /* O Simple Simulator tem saida de terminal em ordem de execucao. */
+        putchar(*rx & 127);
+        break;
+    case NOP: break;
+    case BREAKP:
+        fprintf(stderr, "BREAKP: pressione Enter para prosseguir.\n");
+        (void)getchar();
+        break;
+    case HALT: cpu->halted = true; break;
+    default:
+        fprintf(stderr, "Opcode %u desconhecido em PC=%04X.\n",
+                ins.opcode, (unsigned)(cpu->pc - 1u));
+        exit(EXIT_FAILURE);
+    }
+}
+
+/* Carrega as palavras de um MIF com enderecos decimais e dados binarios,
+ * formato que o montador da disciplina produz. */
+static void load_mif(Cpu *cpu, const char *path)
+{
+    FILE *file = fopen(path, "r");
+    char line[256];
+    unsigned words = 0;
+    if (!file) {
+        perror(path);
+        exit(EXIT_FAILURE);
+    }
+    while (fgets(line, sizeof line, file)) {
+        char *colon = strchr(line, ':');
+        char *end;
+        unsigned long address, word;
+        const char *bits;
+        if (!colon || strstr(line, "--") != NULL)
+            continue;
+        address = strtoul(line, &end, 10);
+        while (*end == ' ' || *end == '\t') end++;
+        if (end != colon || address >= NUM_WORDS)
+            fail("Endereco invalido no MIF.");
+        bits = colon + 1 + strspn(colon + 1, " \t");
+        if (strspn(bits, "01") != 16)
+            fail("Palavra do MIF deve conter 16 bits.");
+        word = strtoul(bits, &end, 2);
+        while (*end == ' ' || *end == '\t') end++;
+        if (*end != ';')
+            fail("Faltou ponto e virgula no MIF.");
+        cpu->memory[address] = (uint16_t)word;
+        words++;
+    }
+    if (ferror(file))
+        fail("Erro de leitura do MIF.");
+    fclose(file);
+    if (!words)
+        fail("Nenhuma palavra encontrada no MIF.");
+}
+
+static void trace_step(const Cpu *cpu, uint16_t before)
+{
+    fprintf(stderr, "%04X -> PC=%04X IR=%04X MAR=%04X SP=%04X FR=%04X",
+            before, cpu->pc, cpu->ir, cpu->mar, cpu->sp, cpu->fr);
+    for (unsigned i = 0; i < 8; i++)
+        fprintf(stderr, " R%u=%04X", i, cpu->reg[i]);
+    fputc('\n', stderr);
+}
+
+int main(int argc, char **argv)
+{
+    static Cpu cpu;
+    const char *path = "cpuram.mif";
+    bool trace = false, has_path = false;
+    cpu.sp = NUM_WORDS - 1;
+    cpu.keys = (const unsigned char *)"";
+
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--trace") == 0)
+            trace = true;
+        else if (strcmp(argv[i], "--keys") == 0 && i + 1 < argc)
+            cpu.keys = (const unsigned char *)argv[++i];
+        else if (argv[i][0] != '-' && !has_path) {
+            path = argv[i];
+            has_path = true;
+        } else
+            fail("Uso: simple_simulator [programa.mif] [--trace] [--keys texto]");
+    }
+    load_mif(&cpu, path);
+
+    /* Busca -> decodifica -> executa. HALT encerra o programa. */
+    for (unsigned step = 0; !cpu.halted && step < MAX_STEPS; step++) {
+        const uint16_t before = cpu.pc;
+        cpu.ir = fetch_word(&cpu);
+        execute(&cpu, decode(cpu.ir));
+        if (trace)
+            trace_step(&cpu, before);
+    }
+    if (!cpu.halted)
+        fail("Limite de instrucoes atingido antes de HALT.");
+    putchar('\n');
+    return EXIT_SUCCESS;
 }

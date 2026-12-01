@@ -21,7 +21,8 @@ Além do vídeo, todos os integrantes precisam apresentar o trabalho pessoalment
 | --- | --- |
 | [JOGO.ASM](JOGO.ASM) | Código completo do jogo, com comentários sobre as variáveis e as rotinas. |
 | [CHARMAP.MIF](CHARMAP.MIF) | Mapa com os desenhos da nave, dos inimigos, dos tiros, dos bônus, da onda de choque e das estrelas. |
-| [simple_simulator_template.c](simple_simulator_template.c) | Arquivo C inteiro do Simple Simulator recebido com o material, sem alterações. |
+| [simple_simulator_template.c](simple_simulator_template.c) | Implementação em C do processador ICMC para a demonstração no terminal, baseada no template da disciplina. |
+| [TesteCPU.asm](TesteCPU.asm) | Programa de demonstração que verifica memória, ULA, desvios e pilha no Simple Simulator. |
 
 O executável do simulador, o editor, as bibliotecas e os arquivos gerados pela montagem não fazem parte desta entrega.
 
@@ -44,7 +45,19 @@ Use o montador e o simulador gráfico do processador ICMC disponibilizados para 
 
 4. Use **Home** para alternar entre execução automática e manual, se necessário.
 
-O arquivo C incluído é a versão didática em console do Simple Simulator. Nela, `OUTCHAR` imprime caracteres no terminal; o jogo usa o simulador gráfico para exibir posições e cores na grade de 40 × 30. O fonte C foi mantido como recebido para acompanhar a entrega, e não deve ser confundido com o executável gráfico usado para jogar.
+## Como demonstrar o processador
+
+O Simple Simulator executa o código da CPU no terminal. Compile o fonte em C com GCC, monte o programa de demonstração com o montador da disciplina e execute o MIF gerado:
+
+```powershell
+gcc -std=c11 -O2 -Wall -Wextra -static simple_simulator_template.c -o simple_simulator.exe
+.\Montador.exe TesteCPU.asm cpuram.mif
+.\simple_simulator.exe cpuram.mif
+```
+
+A saída esperada é **CPU OK**. O programa grava e lê valores com endereçamento direto e indireto, soma 20 e 22, compara com 42 e verifica se uma subrotina retorna preservando a pilha. Em seguida imprime o resultado e executa HALT. Rode `.\simple_simulator.exe cpuram.mif --trace` para mostrar o PC, o endereço de memória, o ponteiro de pilha, as flags e os registradores a cada instrução.
+
+O ciclo do Simple Simulator é dividido em busca, decodificação e execução. `OUTCHAR` imprime no terminal em ordem de execução. O jogo usa o simulador gráfico para mostrar posições, cores e sprites na grade de 40 × 30.
 
 ## Controles
 
