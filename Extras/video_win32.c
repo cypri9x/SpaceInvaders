@@ -1,6 +1,5 @@
-/* Janela opcional do Simple Simulator no Windows.
- * Auxílio de IA no desenvolvimento do modo gráfico. A janela usa o charmap
- * para exibir a saída do OUTCHAR e fornece teclas ao INCHAR.
+/* Janela opcional do Simple Simulator no Windows. O charmap define
+ * os desenhos exibidos pelo OUTCHAR. O INCHAR lê as teclas da janela.
  */
 #include "video_win32.h"
 #include <stdio.h>

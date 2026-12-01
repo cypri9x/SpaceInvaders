@@ -11,9 +11,7 @@ Jogo de nave em Assembly para o processador ICMC, inspirado em Space Invaders e 
 
 ## Vídeo de apresentação
 
-**Pendente de gravação e publicação.** O link do YouTube ou do Google Drive será colocado nesta seção depois da gravação. O vídeo não será enviado para o repositório.
-
-Além do vídeo, todos os integrantes precisam apresentar o trabalho pessoalmente em sala, conforme a orientação do professor.
+**Link a publicar.** O vídeo de apresentação ficará disponível no YouTube ou no Google Drive.
 
 ## Arquivos
 
@@ -22,11 +20,7 @@ Além do vídeo, todos os integrantes precisam apresentar o trabalho pessoalment
 | [JOGO.ASM](JOGO.ASM) | Código completo do jogo, com comentários sobre as variáveis e as rotinas. |
 | [CHARMAP.MIF](CHARMAP.MIF) | Mapa com os desenhos da nave, dos inimigos, dos tiros, dos bônus, da onda de choque e das estrelas. |
 | [simple_simulator_template.c](simple_simulator_template.c) | Implementação em C do processador ICMC, baseada no template da disciplina. Compila sozinha para a demonstração no terminal. |
-| [SimpleSimulator/cpuram.mif](SimpleSimulator/cpuram.mif) | Imagem de memória montada a partir de `JOGO.ASM`, pronta para a demonstração. |
-| [TesteCPU.asm](TesteCPU.asm) | Programa de demonstração que verifica memória, ULA, desvios e pilha no Simple Simulator. |
-| [Extras](Extras) | Janela opcional do Simple Simulator no Windows, desenvolvida com auxílio de IA. |
-
-O repositório inclui o código-fonte em C e a imagem de memória do jogo usada na demonstração.
+| [Extras](Extras) | Código da janela opcional do Simple Simulator no Windows. |
 
 ## Como executar
 
@@ -47,11 +41,11 @@ Use o montador e o simulador gráfico do processador ICMC disponibilizados para 
 
 4. Use **Home** para alternar entre execução automática e manual, se necessário.
 
-## Como demonstrar as instruções da CPU
+## Como demonstrar o processador
 
-As instruções estão em `execute` no [código C](simple_simulator_template.c). Ali, `LOAD` e `STORE` acessam a memória, `CALL` guarda o endereço de retorno e `RTS` o recupera. As funções `push` e `pop` ajustam o ponteiro da pilha, e `alu` faz os cálculos e atualiza as flags.
+As instruções estão em `execute` no [código C](simple_simulator_template.c). `LOAD` e `STORE` acessam a memória. `CALL` guarda o endereço de retorno na pilha e `RTS` o recupera. As funções `push` e `pop` ajustam o ponteiro da pilha.
 
-O ciclo da CPU é dividido em busca, decodificação e execução. O teste curto grava e lê valores com endereçamento direto e indireto, soma 20 e 22, compara com 42 e verifica se uma subrotina retorna preservando a pilha. Em seguida, imprime **CPU OK** com `OUTCHAR` e executa `HALT`.
+Baixe o `TesteCPU.asm` do material da disciplina. No Windows, com o MinGW e o montador disponíveis, rode os comandos abaixo. [Teste da disciplina](https://github.com/simoesusp/Processador-ICMC/blob/master/Simple_Simulator/TesteCPU.asm)
 
 ```powershell
 gcc -std=c11 -O2 -Wall -Wextra -static simple_simulator_template.c -o simple_simulator.exe
@@ -60,20 +54,17 @@ gcc -std=c11 -O2 -Wall -Wextra -static simple_simulator_template.c -o simple_sim
 .\simple_simulator.exe teste_cpu.mif --trace
 ```
 
-A opção `--trace` mostra o PC, o endereço de memória, o ponteiro de pilha, as flags e os registradores a cada instrução.
-
-Também dá para montar e executar o [teste do material da disciplina](https://github.com/simoesusp/Processador-ICMC/blob/master/Simple_Simulator/TesteCPU.asm) com o mesmo executável. A saída esperada é **ABCDEFGHIJKLMNOP**. O [template original](https://github.com/simoesusp/Processador-ICMC/blob/master/Simple_Simulator/simple_simulator_template.c) mostra os blocos de instruções propostos no material.
+A saída esperada é **ABCDEFGHIJKLMNOP**. Cada letra corresponde a um caso do teste. A opção `--trace` mostra o PC, o endereço de memória, o ponteiro de pilha, as flags e os registradores a cada instrução.
 
 ## Extra com janela no Windows
 
-Para carregar a imagem de memória do jogo e exibir os sprites com o `CHARMAP.MIF`, use o MinGW para compilar o módulo opcional junto com o código da CPU:
+Para mostrar o jogo em uma janela do Simple Simulator, monte o jogo e compile o módulo de vídeo junto com o código da CPU.
 
 ```powershell
+.\Montador.exe JOGO.ASM cpuram.mif
 gcc -std=c11 -O2 -Wall -Wextra -static -DICMC_VIDEO -I Extras simple_simulator_template.c Extras/video_win32.c -o simple_simulator_video.exe -lgdi32 -luser32
-.\simple_simulator_video.exe .\SimpleSimulator\cpuram.mif --video CHARMAP.MIF
+.\simple_simulator_video.exe cpuram.mif --video CHARMAP.MIF
 ```
-
-Se editar o jogo, atualize a imagem de memória com `.\Montador.exe JOGO.ASM .\SimpleSimulator\cpuram.mif`.
 
 ## Controles
 
