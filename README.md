@@ -11,7 +11,7 @@ Jogo de nave em Assembly para o processador ICMC, inspirado em Space Invaders e 
 
 ## Vídeo de apresentação
 
-**Link a publicar.** O vídeo de apresentação ficará disponível no YouTube ou no Google Drive.
+[Assistir à apresentação do ICMC Invaders no Google Drive](https://drive.google.com/file/d/1UC3KWAYR1RhdFsBivm19Q7Y6On1TsheA/view?usp=sharing)
 
 ## Arquivos
 
