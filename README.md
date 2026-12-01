@@ -21,9 +21,10 @@ Além do vídeo, todos os integrantes precisam apresentar o trabalho pessoalment
 | --- | --- |
 | [JOGO.ASM](JOGO.ASM) | Código completo do jogo, com comentários sobre as variáveis e as rotinas. |
 | [CHARMAP.MIF](CHARMAP.MIF) | Mapa com os desenhos da nave, dos inimigos, dos tiros, dos bônus, da onda de choque e das estrelas. |
-| [simple_simulator_template.c](simple_simulator_template.c) | Implementação em C do processador ICMC, baseada no template da disciplina, com modo de terminal e janela de vídeo no Windows. |
+| [simple_simulator_template.c](simple_simulator_template.c) | Implementação em C do processador ICMC, baseada no template da disciplina. Compila sozinha para a demonstração no terminal. |
 | [SimpleSimulator/cpuram.mif](SimpleSimulator/cpuram.mif) | Imagem de memória montada a partir de `JOGO.ASM`, pronta para a demonstração. |
 | [TesteCPU.asm](TesteCPU.asm) | Programa de demonstração que verifica memória, ULA, desvios e pilha no Simple Simulator. |
+| [Extras](Extras) | Janela opcional do Simple Simulator no Windows, desenvolvida com auxílio de IA. |
 
 O repositório inclui o código-fonte em C e a imagem de memória do jogo usada na demonstração.
 
@@ -46,19 +47,6 @@ Use o montador e o simulador gráfico do processador ICMC disponibilizados para 
 
 4. Use **Home** para alternar entre execução automática e manual, se necessário.
 
-## Como rodar o jogo no Simple Simulator
-
-No Windows, compile o Simple Simulator com MinGW e carregue a imagem de memória do jogo incluída no repositório. A opção `--video` abre a janela e usa o `CHARMAP.MIF` para desenhar os blocos coloridos escritos pelo Assembly.
-
-```powershell
-gcc -std=c11 -O2 -Wall -Wextra -static simple_simulator_template.c -o simple_simulator.exe -lgdi32 -luser32
-.\simple_simulator.exe .\SimpleSimulator\cpuram.mif --video CHARMAP.MIF
-```
-
-Na apresentação, pressione **Enter** no menu, confirme a fase e pressione **Enter** mais uma vez para mostrar a nave, os inimigos e o cenário em movimento. Para jogar uma partida completa, use os passos do simulador gráfico na seção anterior.
-
-Se editar o jogo, atualize a imagem de memória com `.\Montador.exe JOGO.ASM .\SimpleSimulator\cpuram.mif`.
-
 ## Como demonstrar as instruções da CPU
 
 As instruções estão em `execute` no [código C](simple_simulator_template.c). Ali, `LOAD` e `STORE` acessam a memória, `CALL` guarda o endereço de retorno e `RTS` o recupera. As funções `push` e `pop` ajustam o ponteiro da pilha, e `alu` faz os cálculos e atualiza as flags.
@@ -66,12 +54,26 @@ As instruções estão em `execute` no [código C](simple_simulator_template.c).
 O ciclo da CPU é dividido em busca, decodificação e execução. O teste curto grava e lê valores com endereçamento direto e indireto, soma 20 e 22, compara com 42 e verifica se uma subrotina retorna preservando a pilha. Em seguida, imprime **CPU OK** com `OUTCHAR` e executa `HALT`.
 
 ```powershell
+gcc -std=c11 -O2 -Wall -Wextra -static simple_simulator_template.c -o simple_simulator.exe
 .\Montador.exe TesteCPU.asm teste_cpu.mif
 .\simple_simulator.exe teste_cpu.mif
 .\simple_simulator.exe teste_cpu.mif --trace
 ```
 
 A opção `--trace` mostra o PC, o endereço de memória, o ponteiro de pilha, as flags e os registradores a cada instrução.
+
+Também dá para montar e executar o [teste do material da disciplina](https://github.com/simoesusp/Processador-ICMC/blob/master/Simple_Simulator/TesteCPU.asm) com o mesmo executável. A saída esperada é **ABCDEFGHIJKLMNOP**. O [template original](https://github.com/simoesusp/Processador-ICMC/blob/master/Simple_Simulator/simple_simulator_template.c) mostra os blocos de instruções propostos no material.
+
+## Extra com janela no Windows
+
+Para carregar a imagem de memória do jogo e exibir os sprites com o `CHARMAP.MIF`, use o MinGW para compilar o módulo opcional junto com o código da CPU:
+
+```powershell
+gcc -std=c11 -O2 -Wall -Wextra -static -DICMC_VIDEO -I Extras simple_simulator_template.c Extras/video_win32.c -o simple_simulator_video.exe -lgdi32 -luser32
+.\simple_simulator_video.exe .\SimpleSimulator\cpuram.mif --video CHARMAP.MIF
+```
+
+Se editar o jogo, atualize a imagem de memória com `.\Montador.exe JOGO.ASM .\SimpleSimulator\cpuram.mif`.
 
 ## Controles
 
@@ -141,4 +143,4 @@ Cada desenho do charmap usa blocos de 8 × 8 pixels. Os códigos de 1 a 28 guard
 
 O jogo foi montado com o montador original e passou em 35 testes locais que executam as instruções do arquivo compilado. Eles verificam a navegação, os controles, as colisões, os dois lasers da rajada, a troca de frotas, a vida independente dos chefes e a recarga da ultimate. No simulador original, Esc fecha a janela. Use A na seleção de fases, Enter em Configurações e Créditos, S durante a partida e P na pausa.
 
-O processador e as ferramentas da disciplina são do projeto [Processador-ICMC, de Eduardo Valle Simões](https://github.com/simoesusp/Processador-ICMC). O arquivo C acompanha a adaptação para Windows que já estava no material local. Os comentários e a identificação existentes nesse fonte foram preservados.
+O processador e as ferramentas da disciplina são do projeto [Processador-ICMC, de Eduardo Valle Simões](https://github.com/simoesusp/Processador-ICMC). O fonte da entrega usa como referência o template da disciplina e sua adaptação para Windows, de Miguel Filippo. A execução das instruções está escrita diretamente em C, com etapas de busca, decodificação e execução.
