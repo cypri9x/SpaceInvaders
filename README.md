@@ -21,16 +21,17 @@ Além do vídeo, todos os integrantes precisam apresentar o trabalho pessoalment
 | --- | --- |
 | [JOGO.ASM](JOGO.ASM) | Código completo do jogo, com comentários sobre as variáveis e as rotinas. |
 | [CHARMAP.MIF](CHARMAP.MIF) | Mapa com os desenhos da nave, dos inimigos, dos tiros, dos bônus, da onda de choque e das estrelas. |
-| [simple_simulator_template.c](simple_simulator_template.c) | Implementação em C do processador ICMC para a demonstração no terminal, baseada no template da disciplina. |
+| [simple_simulator_template.c](simple_simulator_template.c) | Implementação em C do processador ICMC, baseada no template da disciplina, com modo de terminal e janela de vídeo no Windows. |
+| [SimpleSimulator/cpuram.mif](SimpleSimulator/cpuram.mif) | Imagem de memória montada a partir de `JOGO.ASM`, pronta para a demonstração. |
 | [TesteCPU.asm](TesteCPU.asm) | Programa de demonstração que verifica memória, ULA, desvios e pilha no Simple Simulator. |
 
-O executável do simulador, o editor, as bibliotecas e os arquivos gerados pela montagem não fazem parte desta entrega.
+O repositório inclui o código-fonte em C e a imagem de memória do jogo usada na demonstração.
 
 ## Como executar
 
 Use o montador e o simulador gráfico do processador ICMC disponibilizados para a disciplina.
 
-1. Coloque `JOGO.ASM` e `CHARMAP.MIF` na pasta em que vai executar as ferramentas.
+1. Coloque `JOGO.ASM` na pasta em que vai executar as ferramentas e salve uma cópia de `CHARMAP.MIF` com o nome `charmap.mif`. A versão gráfica do pacote de 2013 exige a extensão em minúsculas.
 2. Monte o jogo:
 
    ```text
@@ -40,24 +41,37 @@ Use o montador e o simulador gráfico do processador ICMC disponibilizados para 
 3. Abra o programa gerado no simulador gráfico:
 
    ```text
-   simulador.exe JOGO.mif CHARMAP.MIF
+   simulador.exe JOGO.mif charmap.mif
    ```
 
 4. Use **Home** para alternar entre execução automática e manual, se necessário.
 
-## Como demonstrar o processador
+## Como rodar o jogo no Simple Simulator
 
-O Simple Simulator executa o código da CPU no terminal. Compile o fonte em C com GCC, monte o programa de demonstração com o montador da disciplina e execute o MIF gerado:
+No Windows, compile o Simple Simulator com MinGW e carregue a imagem de memória do jogo incluída no repositório. A opção `--video` abre a janela e usa o `CHARMAP.MIF` para desenhar os blocos coloridos escritos pelo Assembly.
 
 ```powershell
-gcc -std=c11 -O2 -Wall -Wextra -static simple_simulator_template.c -o simple_simulator.exe
-.\Montador.exe TesteCPU.asm cpuram.mif
-.\simple_simulator.exe cpuram.mif
+gcc -std=c11 -O2 -Wall -Wextra -static simple_simulator_template.c -o simple_simulator.exe -lgdi32 -luser32
+.\simple_simulator.exe .\SimpleSimulator\cpuram.mif --video CHARMAP.MIF
 ```
 
-A saída esperada é **CPU OK**. O programa grava e lê valores com endereçamento direto e indireto, soma 20 e 22, compara com 42 e verifica se uma subrotina retorna preservando a pilha. Em seguida imprime o resultado e executa HALT. Rode `.\simple_simulator.exe cpuram.mif --trace` para mostrar o PC, o endereço de memória, o ponteiro de pilha, as flags e os registradores a cada instrução.
+Na apresentação, pressione **Enter** no menu, confirme a fase e pressione **Enter** mais uma vez para mostrar a nave, os inimigos e o cenário em movimento. Para jogar uma partida completa, use os passos do simulador gráfico na seção anterior.
 
-O ciclo do Simple Simulator é dividido em busca, decodificação e execução. `OUTCHAR` imprime no terminal em ordem de execução. O jogo usa o simulador gráfico para mostrar posições, cores e sprites na grade de 40 × 30.
+Se editar o jogo, atualize a imagem de memória com `.\Montador.exe JOGO.ASM .\SimpleSimulator\cpuram.mif`.
+
+## Como demonstrar as instruções da CPU
+
+As instruções estão em `execute` no [código C](simple_simulator_template.c). Ali, `LOAD` e `STORE` acessam a memória, `CALL` guarda o endereço de retorno e `RTS` o recupera. As funções `push` e `pop` ajustam o ponteiro da pilha, e `alu` faz os cálculos e atualiza as flags.
+
+O ciclo da CPU é dividido em busca, decodificação e execução. O teste curto grava e lê valores com endereçamento direto e indireto, soma 20 e 22, compara com 42 e verifica se uma subrotina retorna preservando a pilha. Em seguida, imprime **CPU OK** com `OUTCHAR` e executa `HALT`.
+
+```powershell
+.\Montador.exe TesteCPU.asm teste_cpu.mif
+.\simple_simulator.exe teste_cpu.mif
+.\simple_simulator.exe teste_cpu.mif --trace
+```
+
+A opção `--trace` mostra o PC, o endereço de memória, o ponteiro de pilha, as flags e os registradores a cada instrução.
 
 ## Controles
 
