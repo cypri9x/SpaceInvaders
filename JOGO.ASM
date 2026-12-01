@@ -43,7 +43,7 @@ sel_sair:         string "       >> SAIR <<       "
 
 ; textos das outras telas
 msg_inicio:       string "ENTER PARA INICIAR"
-voltar_enter:     string "ENTER: VOLTAR"
+voltar_enter:     string "ENTER/ESC: VOLTAR"
 
 titulo_config:    string "CONFIGURACOES"
 config_secao:     string "CONTROLES"
@@ -345,7 +345,7 @@ jogo_vitoria: string "FASE CONCLUIDA!"
 jogo_final: string "BOA! O ICMC ESTA A SALVO!"
 jogo_derrota: string "AS NAVES PASSARAM! TENTE DE NOVO"
 jogo_repetir: string "ENTER: CONTINUAR   R: REPETIR"
-jogo_voltar: string "S: SELECAO DE FASES"
+jogo_voltar: string "S/ESC: SELECAO DE FASES"
 ultimate_label: string "U:"
 ultimate_pronta: string "PRONTA"
 ultimate_vazia: string "      "
@@ -358,7 +358,7 @@ static explosao_direcoes + #3, #7
 
 ; Mesma navegacao do menu: W/S e Enter; A retorna.
 niveis_titulo: string "SELECIONE A FASE"
-niveis_ajuda: string "W/S: MOVER  ENTER: JOGAR  A: MENU"
+niveis_ajuda: string "W/S: MOVER  ENTER: OK  A/ESC: MENU"
 nivel_1: string "LINHA (3 NAVES)"
 nivel_2: string "ARCO (4 NAVES)"
 nivel_3: string "ESCADA (5 NAVES)"
@@ -483,7 +483,7 @@ rajada_pos: var #1
 rajada_restante: var #1
 infinito_ajuda: string "I: MODO INFINITO"
 hud_pontos: string "PTS:"
-hud_pausa: string "PAUSADO - P PARA CONTINUAR"
+hud_pausa: string "PAUSADO - P/ESC PARA CONTINUAR"
 hud_onda: string "ONDA:"
 hud_fase: string "FASE:"
 linha_hud_vazia: string "                                  "
@@ -688,6 +688,13 @@ niveis_imprime:
     call imprime_str
 niveis_espera:
     call espera_tecla
+    loadn r1, #27
+    cmp r0, r1
+    jeq menu_inicio
+    ; O simulador adaptado tambem pode enviar A segurado como codigo 128.
+    loadn r1, #128
+    cmp r0, r1
+    jeq menu_inicio
     loadn r1, #'i'
     cmp r0, r1
     jeq inicia_infinito
@@ -760,6 +767,9 @@ tela_jogar:
     call imprime_str
 jogo_espera_inicio:
     call espera_tecla
+    loadn r1, #27
+    cmp r0, r1
+    jeq tela_niveis
     loadn r1, #13
     cmp r0, r1
     jeq jogo_reinicia
@@ -875,6 +885,9 @@ jogo_loop:
     loadn r1, #255
     cmp r0, r1
     jeq jogo_tempo
+    loadn r1, #27
+    cmp r0, r1
+    jeq tela_niveis
     loadn r1, #128
     cmp r0, r1
     jeq nave_segura_esquerda
@@ -2051,6 +2064,9 @@ jogo_resultado:
     call resultado_pontos
 jogo_fim_tecla:
     call espera_tecla
+    loadn r1, #27
+    cmp r0, r1
+    jeq tela_niveis
     loadn r1, #13
     cmp r0, r1
     jeq jogo_continua
@@ -2150,7 +2166,7 @@ tela_creditos:
     call imprime_str
 
 tela_voltar_menu:
-    loadn r0, #1013
+    loadn r0, #1011
     loadn r1, #voltar_enter
     loadn r2, #2816
     call imprime_str
@@ -2347,16 +2363,19 @@ espera_tecla_loop:
     pop r1
     rts
 
-; espera especificamente pela tecla enter
+; Enter e Esc voltam ao menu nas telas informativas.
 espera_enter:
     push r0
     push r1
-    loadn r1, #13
-
 espera_enter_loop:
     call espera_tecla
+    loadn r1, #27
+    cmp r0, r1
+    jeq espera_enter_volta
+    loadn r1, #13
     cmp r0, r1
     jne espera_enter_loop
+espera_enter_volta:
     pop r1
     pop r0
     rts
@@ -2527,6 +2546,9 @@ jogo_pausa:
     call imprime_str
 pausa_espera:
     call espera_tecla
+    loadn r1, #27
+    cmp r0, r1
+    jeq pausa_volta
     loadn r1, #'p'
     cmp r0, r1
     jeq pausa_volta

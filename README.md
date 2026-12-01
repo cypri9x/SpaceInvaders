@@ -52,6 +52,7 @@ O arquivo C incluído é a versão didática em console do Simple Simulator. Nel
 | --- | --- |
 | W / S e Enter | Escolher e confirmar uma opção nos menus. |
 | A, na seleção de fases | Voltar ao menu principal. |
+| Esc, no simulador adaptado | Voltar à tela anterior ou sair da pausa. |
 | I, na seleção de fases | Iniciar o modo infinito. |
 | A / D, durante a partida | Iniciar um deslize curto para a esquerda ou para a direita. |
 | X | Frear o deslize imediatamente. |
@@ -111,6 +112,6 @@ Cada desenho do charmap usa blocos de 8 × 8 pixels. Os códigos de 1 a 28 guard
 
 ## Verificação e referência do simulador
 
-O jogo foi montado com o montador original e passou em 32 testes locais que executam as instruções do arquivo compilado. Eles verificam a navegação em Configurações e Créditos, os controles, as colisões, a troca de frotas, a vida independente dos chefes e a recarga da ultimate. O ritmo em tempo real depende do simulador gráfico.
+O jogo foi montado com o montador original e passou em 34 testes locais que executam as instruções do arquivo compilado. Eles verificam a navegação, os controles, as colisões, a troca de frotas, a vida independente dos chefes e a recarga da ultimate. No simulador original, Esc fecha a janela. Use A na seleção de fases, Enter em Configurações e Créditos, S durante a partida e P na pausa.
 
 O processador e as ferramentas da disciplina são do projeto [Processador-ICMC, de Eduardo Valle Simões](https://github.com/simoesusp/Processador-ICMC). O arquivo C acompanha a adaptação para Windows que já estava no material local. Os comentários e a identificação existentes nesse fonte foram preservados.
