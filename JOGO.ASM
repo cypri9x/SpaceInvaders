@@ -465,6 +465,8 @@ escudo: var #1 ; 0 = sem escudo, 1 = absorve o proximo dano
 tiro_inimigo: var #1 ; um laser hostil de cada vez; zero quando nao existe
 tiro_inimigo_tempo: var #1
 mira_inimiga: var #1 ; coluna travada durante o aviso, de 1 a 38
+tiro_extra: var #1 ; segundo laser nas fases 2 a 7
+mira_extra: var #1 ; coluna do segundo laser
 tempo_aviso: var #1
 tempo_disparo: var #1
 tiro_inimigo_pausa: var #1 ; alterna um quadro de pausa e um de movimento
@@ -2497,6 +2499,8 @@ extras_inicia:
     store atirador, r0
     store aviso_disparo, r0
     store mira_inimiga, r0
+    store tiro_extra, r0
+    store mira_extra, r0
     load r1, fase_atual
     dec r1
     loadn r2, #cadencia_inimiga
@@ -3045,8 +3049,8 @@ chefe_colisoes:
 chefe_fim:
     rts
 
-; Um laser por vez. A coluna e marcada antes de disparar para dar tempo
-; de desviar. A trajetoria vai do drone ate a coluna marcada.
+; Um laser na primeira fase e duas trajetorias por rajada a partir da segunda.
+; As marcas indicam as colunas de chegada antes de disparar.
 inimigo_dispara:
     load r0, resultado
     loadn r1, #0
@@ -3059,6 +3063,9 @@ inimigo_dispara:
     store aviso_disparo, r1
 inimigo_testa_tiro:
     load r0, tiro_inimigo
+    cmp r0, r1
+    jne inimigo_tiro_move
+    load r0, tiro_extra
     cmp r0, r1
     jne inimigo_tiro_move
     load r0, tiro_inimigo_tempo
@@ -3082,6 +3089,9 @@ inimigo_busca_atirador:
     loadn r1, #0
     cmp r0, r1
     jne inimigo_atirador_ativo
+    load r0, mira_inimiga
+    cmp r0, r1
+    jne inimigo_cancela
     call inimigo_roda_atirador
     jmp inimigo_busca_atirador
 inimigo_atirador_ativo:
@@ -3103,10 +3113,55 @@ inimigo_atirador_ativo:
     loadn r1, #40
     mod r0, r0, r1
     store mira_inimiga, r0
+    load r1, fase_atual
+    loadn r2, #1
+    cmp r1, r2
+    jeq inimigo_tiro_fim
+    ; Alterna o lado da segunda mira e respeita as bordas.
+    loadn r1, #6
+    cmp r0, r1
+    jle inimigo_mira_direita
+    loadn r1, #32
+    cmp r0, r1
+    jgr inimigo_mira_esquerda
+    load r1, atirador
+    loadn r2, #2
+    mod r1, r1, r2
+    loadn r2, #0
+    cmp r1, r2
+    jne inimigo_mira_esquerda
+inimigo_mira_direita:
+    loadn r1, #5
+    add r0, r0, r1
+    jmp inimigo_salva_mira_extra
+inimigo_mira_esquerda:
+    loadn r1, #5
+    sub r0, r0, r1
+inimigo_salva_mira_extra:
+    store mira_extra, r0
     rts
 inimigo_lanca_tiro:
-    ; Dispara so se o laser consegue chegar a coluna antes da linha da nave.
     load r1, mira_inimiga
+    call inimigo_mede_alcance
+    jgr inimigo_cancela
+    store tiro_inimigo, r0
+    load r1, mira_extra
+    loadn r2, #0
+    cmp r1, r2
+    jeq inimigo_inicia_rajada
+    call inimigo_mede_alcance
+    jgr inimigo_descarta_extra
+    store tiro_extra, r0
+    jmp inimigo_inicia_rajada
+inimigo_descarta_extra:
+    call inimigo_limpa_mira_extra
+inimigo_inicia_rajada:
+    loadn r1, #0
+    store tiro_inimigo_pausa, r1
+    jmp inimigo_proximo_atirador
+
+; r0 = origem, r1 = coluna. A comparacao final diz se o laser chega a tempo.
+inimigo_mede_alcance:
     loadn r2, #40
     mod r3, r0, r2
     cmp r3, r1
@@ -3121,13 +3176,11 @@ inimigo_confere_alcance:
     sub r4, r1, r4
     add r4, r4, r4
     cmp r3, r4
-    jgr inimigo_cancela
-    store tiro_inimigo, r0
-    loadn r1, #0
-    store tiro_inimigo_pausa, r1
-    jmp inimigo_proximo_atirador
+    rts
+
 inimigo_cancela:
     call inimigo_limpa_mira
+    call inimigo_limpa_mira_extra
 inimigo_proximo_atirador:
     loadn r0, #0
     store tiro_inimigo_tempo, r0
@@ -3148,11 +3201,35 @@ inimigo_tiro_move:
     rts
 inimigo_tiro_avanca:
     store tiro_inimigo_pausa, r1
+    load r0, tiro_inimigo
+    cmp r0, r1
+    jeq inimigo_avanca_extra
+    load r2, mira_inimiga
+    call inimigo_move_laser
+    store tiro_inimigo, r0
+    loadn r1, #0
+    cmp r0, r1
+    jne inimigo_avanca_extra
+    call inimigo_limpa_mira
+inimigo_avanca_extra:
+    load r0, tiro_extra
+    loadn r1, #0
+    cmp r0, r1
+    jeq inimigo_tiro_fim
+    load r2, mira_extra
+    call inimigo_move_laser
+    store tiro_extra, r0
+    loadn r1, #0
+    cmp r0, r1
+    jeq inimigo_limpa_mira_extra
+    rts
+
+; r0 = posicao, r2 = coluna marcada. Devolve zero ao chegar na base.
+inimigo_move_laser:
     call apaga_tiro
     loadn r1, #40
     add r0, r0, r1
     call inimigo_corrige_coluna
-    store tiro_inimigo, r0
     loadn r1, #1040
     cmp r0, r1
     jle inimigo_tiro_fim
@@ -3175,15 +3252,12 @@ inimigo_tiro_dano:
     loadn r0, #2
     store resultado, r0
 inimigo_tiro_remove:
-    call inimigo_limpa_mira
-    loadn r0, #0
-    store tiro_inimigo, r0
     call desenha_nave
+    loadn r0, #0
     rts
 ; Ajusta uma ou duas casas na diagonal conforme a distancia ate o alvo.
 ; Quando a coluna coincide, desce reto. Nunca muda a coluna que foi marcada.
 inimigo_corrige_coluna:
-    load r2, mira_inimiga
     loadn r1, #0
     cmp r2, r1
     jeq corrige_fim
@@ -3213,14 +3287,18 @@ corrige_fim:
 inimigo_limpa_mira:
     load r0, mira_inimiga
     loadn r1, #0
-    cmp r0, r1
-    jeq limpa_mira_fim
     store mira_inimiga, r1
+    jmp inimigo_apaga_marcador
+inimigo_limpa_mira_extra:
+    load r0, mira_extra
+    loadn r1, #0
+    store mira_extra, r1
+inimigo_apaga_marcador:
+    cmp r0, r1
+    jeq inimigo_tiro_fim
     loadn r1, #1000
     add r0, r0, r1
-    call apaga_tiro
-limpa_mira_fim:
-    rts
+    jmp apaga_tiro
 inimigo_tiro_desenha:
     loadn r1, #2319 ; laser vermelho, tile 15
     outchar r1, r0
@@ -3239,14 +3317,9 @@ arena_redesenha:
     outchar r1, r0
 arena_desenha_objetos:
     load r0, mira_inimiga
-    loadn r1, #0
-    cmp r0, r1
-    jeq arena_restaura_sprites
-    loadn r1, #1000
-    add r0, r0, r1
-    loadn r1, #2844
-    outchar r1, r0
-arena_restaura_sprites:
+    call desenha_marcador
+    load r0, mira_extra
+    call desenha_marcador
     call onda_redesenha
     load r0, bonus_pos
     loadn r1, #0
@@ -3255,6 +3328,12 @@ arena_restaura_sprites:
     call bonus_desenha
 arena_tiro_inimigo:
     load r0, tiro_inimigo
+    loadn r1, #0
+    cmp r0, r1
+    jeq arena_tiro_extra
+    call inimigo_tiro_desenha
+arena_tiro_extra:
+    load r0, tiro_extra
     loadn r1, #0
     cmp r0, r1
     jeq arena_onda
@@ -3267,6 +3346,16 @@ arena_onda:
     loadn r1, #1
     call onda_pinta
 arena_fim:
+    rts
+
+desenha_marcador:
+    loadn r1, #0
+    cmp r0, r1
+    jeq arena_fim
+    loadn r1, #1000
+    add r0, r0, r1
+    loadn r1, #2844
+    outchar r1, r0
     rts
 
 ; Muda o brilho em grupos, para o fundo nunca piscar inteiro.

@@ -82,7 +82,7 @@ Nas seis primeiras fases, os drones cruzam a arena juntos. Às vezes, a frota fa
 
 Os drones abatidos ficam fora da formação. Ao derrubar o último, entra uma nova frota pelo topo. Os acertos acumulam até atingir a meta da fase.
 
-Cada fase da campanha começa com três vidas. Os inimigos se revezam para disparar e esperam menos nas fases mais intensas. Uma luz amarela mostra quem vai atirar e marca a coluna do jogador perto da base. O laser segue até essa coluna. Saia da marca para desviar. A pontuação continua ao avançar de fase.
+Cada fase da campanha começa com três vidas. Os inimigos se revezam para disparar e esperam menos nas fases mais intensas. A primeira fase tem um laser por rajada. A partir da segunda, o atirador pode lançar dois lasers em colunas diferentes. Uma luz amarela mostra quem vai atirar, e as marcas perto da base mostram as colunas ameaçadas. Saia das marcas para desviar. A pontuação continua ao avançar de fase.
 
 O fundo muda a cada fase. Cinturão de asteroides, planeta com anéis, nebulosa, estação orbital, cometas, lua partida e portais do chefão usam blocos desenhados no charmap.
 
@@ -112,6 +112,6 @@ Cada desenho do charmap usa blocos de 8 × 8 pixels. Os códigos de 1 a 28 guard
 
 ## Verificação e referência do simulador
 
-O jogo foi montado com o montador original e passou em 34 testes locais que executam as instruções do arquivo compilado. Eles verificam a navegação, os controles, as colisões, a troca de frotas, a vida independente dos chefes e a recarga da ultimate. No simulador original, Esc fecha a janela. Use A na seleção de fases, Enter em Configurações e Créditos, S durante a partida e P na pausa.
+O jogo foi montado com o montador original e passou em 35 testes locais que executam as instruções do arquivo compilado. Eles verificam a navegação, os controles, as colisões, os dois lasers da rajada, a troca de frotas, a vida independente dos chefes e a recarga da ultimate. No simulador original, Esc fecha a janela. Use A na seleção de fases, Enter em Configurações e Créditos, S durante a partida e P na pausa.
 
 O processador e as ferramentas da disciplina são do projeto [Processador-ICMC, de Eduardo Valle Simões](https://github.com/simoesusp/Processador-ICMC). O arquivo C acompanha a adaptação para Windows que já estava no material local. Os comentários e a identificação existentes nesse fonte foram preservados.
